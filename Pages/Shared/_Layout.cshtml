@@ -1,52 +1,204 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using WeChatTools.Models
+@using WeChatTools.Services
+@{
+    var status = WeChatDetector.Detect();
+    var active = ViewData["Active"] as string ?? "";
+    var pageTitle = ViewData["Title"] as string ?? "微信工具箱";
+    var toolId = ViewData["ToolId"] as string;
+    var jsonOptions = new JsonSerializerOptions
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+    var clientToolsJson = JsonSerializer.Serialize(ToolCatalog.GetClientTools(), jsonOptions);
+    var categories = ToolCatalog.Categories;
+    var totalTools = ToolCatalog.Tools.Count;
+    var stateText = status.Running ? "运行中" : status.Installed ? "未运行" : "未安装";
+    var stateClass = status.Running ? "is-online" : status.Installed ? "is-offline" : "is-missing";
+    var pillText = status.Running ? "微信运行中" : status.Installed ? "微信未运行" : "未检测到微信";
+}
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-density="comfortable">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - WeChatTools</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/WeChatTools.styles.css" asp-append-version="true" />
+    <meta name="color-scheme" content="light dark" />
+    <title>@pageTitle · 微信工具箱</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <script>
+        (function () {
+            try {
+                var pref = JSON.parse(localStorage.getItem('wct.theme') || '"light"');
+                var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+                document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                var density = JSON.parse(localStorage.getItem('wct.density') || '"comfortable"');
+                document.documentElement.dataset.density = density === 'compact' ? 'compact' : 'comfortable';
+            } catch (e) { }
+        })();
+    </script>
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">WeChatTools</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
-                    </ul>
+<body data-page="@active" data-tool-id="@toolId">
+    <partial name="_Icons" />
+
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar" aria-label="主导航">
+            <a class="brand" asp-page="/Index">
+                <span class="brand-logo" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+                        <defs>
+                            <linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0" stop-color="#12D273" />
+                                <stop offset="1" stop-color="#05A653" />
+                            </linearGradient>
+                        </defs>
+                        <rect width="40" height="40" rx="11" fill="url(#brandGrad)" />
+                        <path d="M20 9.5c-6.1 0-11 4.2-11 9.4 0 2.9 1.5 5.5 3.9 7.2l-1 3.6 4-2c1.3.4 2.7.6 4.1.6 6.1 0 11-4.2 11-9.4S26.1 9.5 20 9.5z" fill="#fff" />
+                        <path d="M16.2 18.6l2.6 2.6 5-5.2" stroke="#07C160" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <strong>微信工具箱</strong>
+                    <small>WeChatTools · 本地版</small>
+                </span>
+            </a>
+
+            <nav class="side-nav">
+                <p class="side-label">导航</p>
+                <a class="side-link @(active == "dashboard" ? "is-active" : "")" asp-page="/Index">
+                    <svg class="icon"><use href="#i-home" /></svg><span>工作台</span>
+                </a>
+                <a class="side-link @(active == "tools" ? "is-active" : "")" asp-page="/Tools/Index" data-nav-tools>
+                    <svg class="icon"><use href="#i-grid" /></svg><span>全部工具</span><em class="side-badge">@totalTools</em>
+                </a>
+                <a class="side-link @(active == "favorites" ? "is-active" : "")" asp-page="/Favorites">
+                    <svg class="icon"><use href="#i-star" /></svg><span>我的收藏</span><em class="side-badge" data-count="favorites">0</em>
+                </a>
+                <a class="side-link @(active == "recents" ? "is-active" : "")" asp-page="/Recents">
+                    <svg class="icon"><use href="#i-clock" /></svg><span>最近使用</span><em class="side-badge" data-count="recents">0</em>
+                </a>
+
+                <p class="side-label">工具分类</p>
+                @foreach (var cat in categories)
+                {
+                    var count = ToolCatalog.Tools.Count(t => t.CategoryId == cat.Id);
+                    <a class="side-link side-cat" asp-page="/Tools/Index" asp-route-category="@cat.Id" data-cat-link="@cat.Id" data-accent="@cat.Accent">
+                        <i class="dot"></i><span>@cat.Name</span><em class="side-badge">@count</em>
+                    </a>
+                }
+
+                <p class="side-label">其他</p>
+                <a class="side-link @(active == "settings" ? "is-active" : "")" asp-page="/Settings">
+                    <svg class="icon"><use href="#i-settings" /></svg><span>设置</span>
+                </a>
+            </nav>
+
+            <div class="side-foot">
+                <div class="local-card">
+                    <span class="local-icon"><svg class="icon"><use href="#i-shield" /></svg></span>
+                    <div>
+                        <strong>本地运行</strong>
+                        <span>数据不出本机</span>
+                    </div>
+                    <i class="pulse-dot" title="服务运行中"></i>
                 </div>
+                <p class="side-version">v0.1.0 · 本地版</p>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
+        </aside>
+        <div class="sidebar-scrim" data-sidebar-close></div>
+
+        <div class="app-main">
+            <header class="topbar" id="topbar">
+                <div class="topbar-left">
+                    <button class="icon-btn menu-btn" type="button" data-sidebar-toggle aria-label="打开导航">
+                        <svg class="icon"><use href="#i-menu" /></svg>
+                    </button>
+                    <h1 class="topbar-title">@pageTitle</h1>
+                    <span class="topbar-tag">本地版</span>
+                </div>
+                <div class="topbar-right">
+                    <button class="search-trigger" type="button" data-palette-open aria-label="搜索工具">
+                        <svg class="icon"><use href="#i-search" /></svg>
+                        <span class="search-trigger-text">搜索工具…</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+
+                    <div class="wx-wrap" id="wxWrap">
+                        <button class="wx-pill @stateClass" type="button" id="wxPill" aria-expanded="false" aria-haspopup="true">
+                            <i class="wx-dot"></i>
+                            <span class="wx-pill-text">@pillText</span>
+                            @if (!string.IsNullOrEmpty(status.Version))
+                            {
+                                <span class="wx-pill-ver">@status.Version</span>
+                            }
+                            <svg class="icon icon-xs"><use href="#i-chevron-down" /></svg>
+                        </button>
+                        <div class="wx-pop" id="wxPop" hidden>
+                            <div class="wx-pop-head">
+                                <strong>本机微信</strong>
+                                <span class="status-badge @stateClass" data-wx-field="state">@stateText</span>
+                            </div>
+                            <dl class="wx-rows">
+                                <div><dt>版本</dt><dd data-wx-field="version">@(status.Version ?? "—")</dd></div>
+                                <div><dt>安装路径</dt><dd class="mono" data-wx-field="path">@(status.InstallPath ?? "未检测到")</dd></div>
+                                <div><dt>数据目录</dt><dd class="mono" data-wx-field="dataPath">@(status.DataPath ?? "未检测到")</dd></div>
+                                <div><dt>进程数</dt><dd data-wx-field="processCount">@status.ProcessCount 个进程</dd></div>
+                            </dl>
+                            <div class="wx-pop-foot">
+                                <button class="btn btn-ghost btn-sm" type="button" data-wx-refresh>
+                                    <svg class="icon"><use href="#i-refresh" /></svg>重新检测
+                                </button>
+                                <a class="btn btn-text btn-sm" asp-page="/Tools/Detail" asp-route-id="env-check">
+                                    环境检测<svg class="icon"><use href="#i-arrow-right" /></svg>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="icon-btn" type="button" id="themeToggle" aria-label="切换主题" title="切换浅色 / 深色主题">
+                        <svg class="icon icon-sun"><use href="#i-sun" /></svg>
+                        <svg class="icon icon-moon"><use href="#i-moon" /></svg>
+                    </button>
+                </div>
+            </header>
+
+            <main class="page">
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">
+                <span>微信工具箱 v0.1.0 · 本地版</span>
+                <span class="dot-sep">·</span>
+                <span>仅在本机运行，数据不出本机</span>
+                <span class="dot-sep">·</span>
+                <span>请仅用于管理本人账号与数据</span>
+            </footer>
+        </div>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - WeChatTools - <a asp-area="" asp-page="/Privacy">Privacy</a>
+    <div class="palette-overlay" id="paletteOverlay" hidden>
+        <div class="palette" role="dialog" aria-modal="true" aria-label="搜索工具">
+            <div class="palette-input-row">
+                <svg class="icon"><use href="#i-search" /></svg>
+                <input id="paletteInput" type="text" placeholder="搜索工具名称、功能或分类…" autocomplete="off" spellcheck="false" />
+                <kbd>Esc</kbd>
+            </div>
+            <div class="palette-list" id="paletteList" role="listbox"></div>
+            <div class="palette-foot">
+                <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+                <span><kbd>Enter</kbd> 打开</span>
+                <span><kbd>Esc</kbd> 关闭</span>
+            </div>
         </div>
-    </footer>
+    </div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
 
+    <script id="tool-data" type="application/json">@Html.Raw(clientToolsJson)</script>
+    <script src="~/js/app.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

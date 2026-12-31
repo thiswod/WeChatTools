@@ -1,0 +1,81 @@
+@page "/tools"
+@model WeChatTools.Pages.Tools.IndexModel
+@using WeChatTools.Services
+@{
+    ViewData["Title"] = "全部工具";
+    ViewData["Active"] = "tools";
+
+    var categories = ToolCatalog.Categories;
+    var tools = ToolCatalog.Tools;
+    var initialCategory = Model.Category ?? "all";
+}
+
+<div class="page-head">
+    <div>
+        <h2 class="page-title">全部工具</h2>
+        <p class="page-sub">@tools.Count 个本地工具，按分类筛选或直接搜索，所有处理都在本机完成。</p>
+    </div>
+</div>
+
+<div class="catalog-toolbar">
+    <div class="search-field">
+        <svg class="icon"><use href="#i-search" /></svg>
+        <input type="search" id="catalogSearch" placeholder="搜索工具名称、功能或标签…" autocomplete="off" aria-label="搜索工具" />
+        <button class="search-clear" id="catalogClear" type="button" aria-label="清空搜索" hidden>
+            <svg class="icon"><use href="#i-x" /></svg>
+        </button>
+    </div>
+    <div class="view-toggle" role="group" aria-label="视图切换">
+        <button class="is-active" data-view="grid" type="button" title="网格视图" aria-label="网格视图">
+            <svg class="icon"><use href="#i-grid" /></svg>
+        </button>
+        <button data-view="list" type="button" title="列表视图" aria-label="列表视图">
+            <svg class="icon"><use href="#i-list" /></svg>
+        </button>
+    </div>
+</div>
+
+<div class="chips" id="categoryChips" role="tablist" aria-label="工具分类">
+    <button class="chip @(initialCategory == "all" ? "is-active" : "")" data-cat="all" type="button">全部<span>@tools.Count</span></button>
+    @foreach (var cat in categories)
+    {
+        var count = tools.Count(t => t.CategoryId == cat.Id);
+        <button class="chip @(initialCategory == cat.Id ? "is-active" : "")" data-cat="@cat.Id" data-accent="@cat.Accent" type="button">
+            <i class="dot"></i>@cat.Name<span>@count</span>
+        </button>
+    }
+</div>
+
+<div class="catalog-meta"><span id="catalogCount">共 @tools.Count 个工具</span></div>
+
+<div id="catalogBody">
+    @foreach (var cat in categories)
+    {
+        var catTools = tools.Where(t => t.CategoryId == cat.Id).ToList();
+        <section class="catalog-group" data-group="@cat.Id" data-accent="@cat.Accent">
+            <div class="group-head">
+                <span class="icon-tile"><svg class="icon"><use href="#@cat.Icon" /></svg></span>
+                <div>
+                    <h3>@cat.Name</h3>
+                    <p>@cat.Description</p>
+                </div>
+                <span class="group-count">@catTools.Count 个工具</span>
+            </div>
+            <div class="tool-grid">
+                @foreach (var tool in catTools)
+                {
+                    <partial name="_ToolCard" model="tool" />
+                }
+            </div>
+        </section>
+    }
+</div>
+
+<div class="empty-state" id="catalogEmpty" hidden>
+    <div class="empty-art" data-accent="blue"><svg class="icon"><use href="#i-search" /></svg></div>
+    <h3>没有找到匹配的工具</h3>
+    <p>换个关键词试试，或者清空筛选条件查看全部 @tools.Count 个工具。</p>
+    <button class="btn btn-primary" type="button" id="catalogReset">
+        <svg class="icon"><use href="#i-rotate-ccw" /></svg>清空筛选
+    </button>
+</div>

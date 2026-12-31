@@ -1,0 +1,32 @@
+@model WeChatTools.Models.ToolDefinition
+@using WeChatTools.Services
+@{
+    var category = ToolCatalog.GetCategory(Model.CategoryId);
+    var searchText = string.Join(' ', new[] { Model.Name, Model.Summary, category?.Name ?? "", string.Join(' ', Model.Tags) }).ToLowerInvariant();
+}
+<article class="tool-card" data-accent="@(category?.Accent ?? "green")" data-tool-id="@Model.Id" data-category="@Model.CategoryId" data-search="@searchText">
+    <div class="tool-card-top">
+        <span class="icon-tile"><svg class="icon"><use href="#@Model.Icon" /></svg></span>
+        <button class="fav-btn" type="button" data-fav="@Model.Id" aria-label="收藏 @Model.Name" aria-pressed="false" title="收藏">
+            <svg class="icon"><use href="#i-star" /></svg>
+        </button>
+    </div>
+    <div class="tool-card-main">
+        <h3 class="tool-card-title">
+            <a asp-page="/Tools/Detail" asp-route-id="@Model.Id">@Model.Name</a>
+            @if (Model.Hot)
+            {
+                <span class="badge badge-hot"><svg class="icon"><use href="#i-flame" /></svg>热门</span>
+            }
+        </h3>
+        <p class="tool-card-desc">@Model.Summary</p>
+    </div>
+    <div class="tool-card-foot">
+        <span class="tool-card-cat"><i class="dot"></i>@(category?.Name ?? "")</span>
+        @if (Model.RequiresClose)
+        {
+            <span class="badge badge-warn">需关闭微信</span>
+        }
+        <span class="tool-card-go">打开<svg class="icon"><use href="#i-arrow-right" /></svg></span>
+    </div>
+</article>

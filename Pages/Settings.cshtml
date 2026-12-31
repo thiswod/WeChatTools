@@ -1,0 +1,178 @@
+@page "/settings"
+@model SettingsModel
+@{
+    ViewData["Title"] = "设置";
+    ViewData["Active"] = "settings";
+    var status = Model.Status;
+    var stateText = status.Running ? "运行中" : status.Installed ? "未运行" : "未安装";
+    var stateClass = status.Running ? "is-online" : status.Installed ? "is-offline" : "is-missing";
+}
+
+<div class="page-head">
+    <div>
+        <h2 class="page-title">设置</h2>
+        <p class="page-sub">界面偏好与本地数据管理，所有设置只保存在本机浏览器中。</p>
+    </div>
+</div>
+
+<div class="settings-grid">
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="violet"><svg class="icon"><use href="#i-palette" /></svg></span>
+            <div>
+                <h3>外观</h3>
+                <p>选择界面主题与卡片密度</p>
+            </div>
+        </div>
+
+        <div class="setting-block">
+            <span class="setting-label">主题</span>
+            <div class="theme-options" id="themeOptions" role="radiogroup" aria-label="主题">
+                <button class="theme-option" data-theme-value="light" type="button">
+                    <span class="theme-preview theme-preview-light"><i></i><i></i><i></i></span>
+                    <span>浅色</span>
+                </button>
+                <button class="theme-option" data-theme-value="dark" type="button">
+                    <span class="theme-preview theme-preview-dark"><i></i><i></i><i></i></span>
+                    <span>深色</span>
+                </button>
+                <button class="theme-option" data-theme-value="system" type="button">
+                    <span class="theme-preview theme-preview-system"><i></i><i></i><i></i></span>
+                    <span>跟随系统</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-block">
+            <span class="setting-label">卡片密度</span>
+            <div class="segmented" id="densityOptions" role="radiogroup" aria-label="卡片密度">
+                <button data-density-value="comfortable" type="button">舒适</button>
+                <button data-density-value="compact" type="button">紧凑</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="green"><svg class="icon"><use href="#i-monitor-check" /></svg></span>
+            <div>
+                <h3>微信环境</h3>
+                <p>自动检测本机微信的安装与运行状态</p>
+            </div>
+        </div>
+        <div class="wx-card-head wx-card-head-plain">
+            <div class="wx-card-title">
+                <div>
+                    <strong>本机微信</strong>
+                    <span class="wx-card-sub" data-wx-field="edition">@(status.Edition ?? "未检测到")</span>
+                </div>
+            </div>
+            <span class="status-badge @stateClass" data-wx-field="state">@stateText</span>
+        </div>
+        <dl class="wx-rows">
+            <div><dt>版本</dt><dd data-wx-field="version">@(status.Version ?? "—")</dd></div>
+            <div><dt>安装路径</dt><dd class="mono" data-wx-field="path">@(status.InstallPath ?? "未检测到")</dd></div>
+            <div><dt>数据目录</dt><dd class="mono" data-wx-field="dataPath">@(status.DataPath ?? "未检测到")</dd></div>
+            <div><dt>进程数</dt><dd data-wx-field="processCount">@status.ProcessCount 个进程</dd></div>
+        </dl>
+        <div class="card-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-wx-refresh>
+                <svg class="icon"><use href="#i-refresh" /></svg>重新检测
+            </button>
+            <a class="btn btn-text btn-sm" asp-page="/Tools/Detail" asp-route-id="env-check">
+                打开环境检测<svg class="icon"><use href="#i-arrow-right" /></svg>
+            </a>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="rose"><svg class="icon"><use href="#i-eye" /></svg></span>
+            <div>
+                <h3>撤回提醒</h3>
+                <p>监听期间捕获到撤回时的提醒方式（保存在当前浏览器）</p>
+            </div>
+        </div>
+        <div class="field field-toggle">
+            <div>
+                <span class="field-label">桌面通知</span>
+                <p class="field-help">页面在后台时通过系统通知提醒，需要允许浏览器通知权限</p>
+            </div>
+            <label class="switch">
+                <input type="checkbox" data-setting-toggle="recallNotify" checked />
+                <span class="switch-track"></span>
+            </label>
+        </div>
+        <div class="field field-toggle">
+            <div>
+                <span class="field-label">提示音</span>
+                <p class="field-help">捕获到撤回时播放一声提示音</p>
+            </div>
+            <label class="switch">
+                <input type="checkbox" data-setting-toggle="recallSound" checked />
+                <span class="switch-track"></span>
+            </label>
+        </div>
+        <div class="card-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-notify-test>
+                <svg class="icon"><use href="#i-message" /></svg>测试提醒
+            </button>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="amber"><svg class="icon"><use href="#i-hard-drive" /></svg></span>
+            <div>
+                <h3>缓存与存储</h3>
+                <p>解密后的数据库副本与媒体缓存，清理后下次运行会重新生成</p>
+            </div>
+        </div>
+        <div class="data-rows">
+            <div class="data-row">
+                <div><strong>解密缓存</strong><span>数据库副本、语音库与图片 / 表情缓存 · <b data-cache-size>计算中…</b></span></div>
+                <button class="btn btn-ghost btn-sm" data-cache-clear type="button">清理缓存</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="amber"><svg class="icon"><use href="#i-database" /></svg></span>
+            <div>
+                <h3>本地数据</h3>
+                <p>收藏、最近使用与界面偏好只保存在当前浏览器</p>
+            </div>
+        </div>
+        <div class="data-rows">
+            <div class="data-row">
+                <div><strong>收藏记录</strong><span>已收藏 <b data-stat="favorites">0</b> 个工具</span></div>
+                <button class="btn btn-ghost btn-sm" data-clear="favorites" type="button">清除</button>
+            </div>
+            <div class="data-row">
+                <div><strong>最近使用</strong><span>已记录 <b data-stat="recents">0</b> 个工具</span></div>
+                <button class="btn btn-ghost btn-sm" data-clear="recents" type="button">清除</button>
+            </div>
+            <div class="data-row">
+                <div><strong>界面设置</strong><span>主题与卡片密度</span></div>
+                <button class="btn btn-ghost btn-sm" data-clear="settings" type="button">重置</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-head with-icon">
+            <span class="icon-tile" data-accent="cyan"><svg class="icon"><use href="#i-info" /></svg></span>
+            <div>
+                <h3>关于</h3>
+                <p>微信工具箱 · 本地版</p>
+            </div>
+        </div>
+        <dl class="info-rows">
+            <div><dt>版本</dt><dd>v0.1.0 · 本地版</dd></div>
+            <div><dt>技术栈</dt><dd>ASP.NET Core (.NET 10) · Razor Pages · 原生 CSS / JS</dd></div>
+            <div><dt>运行方式</dt><dd>仅本机运行（localhost），不对外网开放</dd></div>
+            <div><dt>隐私说明</dt><dd>所有工具均在本机处理数据，不会上传聊天记录、文件或密钥。</dd></div>
+        </dl>
+    </section>
+</div>

@@ -1,0 +1,27 @@
+@page "/recents"
+@model RecentsModel
+@{
+    ViewData["Title"] = "最近使用";
+    ViewData["Active"] = "recents";
+}
+
+<div class="page-head">
+    <div>
+        <h2 class="page-title">最近使用</h2>
+        <p class="page-sub">最近打开过的工具会记录在这里，仅保存在本机浏览器中。</p>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="clearRecents" type="button">
+        <svg class="icon"><use href="#i-trash" /></svg>清空记录
+    </button>
+</div>
+
+<div class="recent-list" id="recentsList"></div>
+
+<div class="empty-state" id="recentsEmpty" hidden>
+    <div class="empty-art" data-accent="violet"><svg class="icon"><use href="#i-clock" /></svg></div>
+    <h3>还没有最近使用记录</h3>
+    <p>打开任意工具后，它会出现在这里，方便你下次快速找到。</p>
+    <a class="btn btn-primary" asp-page="/Tools/Index">
+        <svg class="icon"><use href="#i-grid" /></svg>去逛逛全部工具
+    </a>
+</div>

@@ -1,0 +1,349 @@
+@page "/tools/{id}"
+@model WeChatTools.Pages.Tools.DetailModel
+@using WeChatTools.Services
+@{
+    var tool = Model.Tool!;
+    var category = Model.Category!;
+    var status = Model.Status;
+    ViewData["Title"] = tool.Name;
+    ViewData["Active"] = "tools";
+    ViewData["ToolId"] = tool.Id;
+    var stepIndex = 0;
+}
+
+<nav class="breadcrumb" aria-label="面包屑">
+    <a asp-page="/Tools/Index">全部工具</a>
+    <svg class="icon"><use href="#i-chevron-right" /></svg>
+    <a asp-page="/Tools/Index" asp-route-category="@category.Id">@category.Name</a>
+    <svg class="icon"><use href="#i-chevron-right" /></svg>
+    <span>@tool.Name</span>
+</nav>
+
+<header class="tool-hero" data-accent="@category.Accent">
+    <span class="icon-tile icon-tile-xl"><svg class="icon"><use href="#@tool.Icon" /></svg></span>
+    <div class="tool-hero-main">
+        <div class="tool-hero-title">
+            <h2>@tool.Name</h2>
+            @if (tool.Hot)
+            {
+                <span class="badge badge-hot"><svg class="icon"><use href="#i-flame" /></svg>热门</span>
+            }
+            @if (tool.RequiresClose)
+            {
+                <span class="badge badge-warn">需关闭微信</span>
+            }
+            <span class="badge badge-soft">@category.Name</span>
+        </div>
+        <p>@tool.Description</p>
+    </div>
+    <button class="btn btn-ghost fav-pill" type="button" data-fav="@tool.Id" aria-pressed="false">
+        <svg class="icon"><use href="#i-star" /></svg><span data-fav-label>收藏</span>
+    </button>
+</header>
+
+@if (Model.Implemented)
+{
+    <div class="preview-banner is-live">
+        <svg class="icon"><use href="#i-shield" /></svg>
+        <span>该工具已接入真实数据：所有处理都在本机完成，不会上传任何内容。运行前请确认微信处于登录状态。</span>
+    </div>
+}
+else
+{
+    <div class="preview-banner">
+        <svg class="icon"><use href="#i-info" /></svg>
+        <span>当前为 UI 预览：参数与运行结果为演示数据，实际功能将在后续接入。</span>
+    </div>
+}
+
+<div class="workbench">
+    <div class="workbench-main">
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h3>参数配置</h3>
+                    <p>按需调整后点击「@tool.ActionLabel」</p>
+                </div>
+                <button class="btn btn-text btn-sm" type="button" id="resetFields">
+                    <svg class="icon"><use href="#i-rotate-ccw" /></svg>重置
+                </button>
+            </div>
+
+            <form class="field-list" id="toolForm" autocomplete="off" onsubmit="return false;">
+                @foreach (var field in tool.Fields)
+                {
+                    var def = ToolCatalog.ResolveTokens(field.Default, status);
+                    var inputId = $"f_{field.Key}";
+                    var showAttr = string.IsNullOrEmpty(field.ShowWhen) ? "" : $" data-show-when=\"{field.ShowWhen}\"";
+                    switch (field.Type)
+                    {
+                        case "path":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <div class="input-group">
+                                    <span class="input-icon"><svg class="icon"><use href="#i-folder" /></svg></span>
+                                    <input class="input mono" id="@inputId" name="@field.Key" type="text" value="@def" placeholder="@field.Placeholder" data-default="@def" spellcheck="false" />
+                                    <button class="btn btn-ghost btn-sm input-btn" type="button" data-browse>浏览</button>
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "file":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <div class="input-group">
+                                    <span class="input-icon"><svg class="icon"><use href="#i-file-down" /></svg></span>
+                                    <input class="input mono" id="@inputId" name="@field.Key" type="text" value="@def" placeholder="@field.Placeholder" data-default="@def" spellcheck="false" />
+                                    <button class="btn btn-ghost btn-sm input-btn" type="button" data-browse="file">浏览</button>
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "text":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <input class="input" id="@inputId" name="@field.Key" type="text" value="@def" placeholder="@field.Placeholder" data-default="@def" spellcheck="false" />
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "select":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <div class="select-wrap">
+                                    <select class="input select" id="@inputId" name="@field.Key" data-default="@def">
+                                        @foreach (var raw in field.Options ?? [])
+                                        {
+                                            var (value, label) = ToolCatalog.ParseOption(raw);
+                                            <option value="@value" selected="@(value == def)">@label</option>
+                                        }
+                                    </select>
+                                    <svg class="icon select-chevron"><use href="#i-chevron-down" /></svg>
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "radio":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <span class="field-label">@field.Label</span>
+                                <div class="option-grid" role="radiogroup" aria-label="@field.Label">
+                                    @foreach (var raw in field.Options ?? [])
+                                    {
+                                        var (value, label) = ToolCatalog.ParseOption(raw);
+                                        var isChecked = value == def;
+                                        <label class="option-card">
+                                            <input type="radio" name="@field.Key" value="@value" checked="@isChecked" data-default-checked="@(isChecked ? "true" : "false")" />
+                                            <span class="option-dot"></span>
+                                            <span class="option-text">@label</span>
+                                        </label>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "number":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <div class="stepper">
+                                    <button class="stepper-btn" type="button" data-step="-1" aria-label="减少"><svg class="icon"><use href="#i-minus" /></svg></button>
+                                    <input class="input stepper-input" id="@inputId" name="@field.Key" type="number" value="@def" min="@field.Min" max="@field.Max" data-default="@def" />
+                                    <button class="stepper-btn" type="button" data-step="1" aria-label="增加"><svg class="icon"><use href="#i-plus" /></svg></button>
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+
+                        case "toggle":
+                            <div class="field field-toggle"@Html.Raw(showAttr)>
+                                <div>
+                                    <span class="field-label">@field.Label</span>
+                                    @if (!string.IsNullOrEmpty(field.Help))
+                                    {
+                                        <p class="field-help">@field.Help</p>
+                                    }
+                                </div>
+                                <label class="switch">
+                                    <input type="checkbox" name="@field.Key" checked="@(def == "true")" data-default-checked="@(def == "true" ? "true" : "false")" />
+                                    <span class="switch-track"></span>
+                                </label>
+                            </div>
+                            break;
+
+                        case "conversation":
+                            <div class="field"@Html.Raw(showAttr)>
+                                <label class="field-label" for="@inputId">@field.Label</label>
+                                <div class="select-wrap">
+                                    <select class="input select" id="@inputId" name="@field.Key" data-default="@def" data-conversation-picker>
+                                        <option value="">全部会话（不限定）</option>
+                                    </select>
+                                    <svg class="icon select-chevron"><use href="#i-chevron-down" /></svg>
+                                </div>
+                                @if (!string.IsNullOrEmpty(field.Help))
+                                {
+                                    <p class="field-help">@field.Help</p>
+                                }
+                            </div>
+                            break;
+                    }
+                }
+            </form>
+
+            <div class="run-bar">
+                <button class="btn btn-primary btn-lg" type="button" id="runTool" data-action="@tool.ActionLabel" data-implemented="@(Model.Implemented ? "true" : "false")">
+                    <svg class="icon"><use href="#i-play" /></svg><span>@tool.ActionLabel</span>
+                </button>
+                <button class="btn btn-ghost btn-lg" type="button" id="stopTool" hidden>
+                    <svg class="icon"><use href="#i-x" /></svg><span>停止</span>
+                </button>
+                <span class="run-hint">@(Model.Implemented ? "真实运行 · 仅在本机处理，可随时停止" : "演示模式 · 不会修改任何本机文件")</span>
+            </div>
+        </section>
+
+        <section class="card live-card" id="livePanel" data-history="@(tool.Id == "anti-recall" ? "recall" : "")" hidden>
+            <div class="card-head">
+                <div>
+                    <h3 id="liveTitle">实时记录</h3>
+                    <p id="liveSubtitle">运行中捕获到的内容会实时显示在这里</p>
+                </div>
+                <div class="live-tools">
+                    <input class="input live-search" id="recallSearch" type="search" placeholder="搜索会话 / 发送者 / 内容" aria-label="搜索撤回记录" hidden />
+                    <button class="btn btn-ghost btn-sm" type="button" id="recallClear" hidden>
+                        <svg class="icon"><use href="#i-trash" /></svg>清空
+                    </button>
+                    <span class="badge badge-soft" id="liveCount">0 条</span>
+                </div>
+            </div>
+            <div class="live-feed" id="liveFeed"></div>
+            <div class="live-foot" id="liveFoot" hidden>
+                <span class="live-total" id="liveTotal"></span>
+                <div class="live-pager">
+                    <button class="btn btn-ghost btn-sm" type="button" id="livePrev">上一页</button>
+                    <span class="live-page" id="livePage">1 / 1</span>
+                    <button class="btn btn-ghost btn-sm" type="button" id="liveNext">下一页</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="card output-card">
+            <div class="card-head">
+                <div>
+                    <h3>运行输出</h3>
+                    <p>实时查看运行日志与结果</p>
+                </div>
+                <div class="output-tools">
+                    <span class="run-status" id="runStatus" data-state="idle">待运行</span>
+                    <button class="btn btn-text btn-sm" type="button" id="copyLog">
+                        <svg class="icon"><use href="#i-copy" /></svg>复制日志
+                    </button>
+                </div>
+            </div>
+            <div class="progress" id="runProgress" hidden><div class="progress-bar" id="runProgressBar"></div></div>
+            <div class="terminal" id="runLog" aria-live="polite">
+                <div class="terminal-empty" id="logEmpty">
+                    <svg class="icon"><use href="#i-terminal" /></svg>
+                    <span>@(Model.Implemented ? $"点击「{tool.ActionLabel}」开始运行，日志会实时显示在这里" : $"点击「{tool.ActionLabel}」查看运行过程（演示模式）")</span>
+                </div>
+            </div>
+            <div class="result-panel" id="runResult" hidden>
+                <div class="result-head">
+                    <span class="result-icon"><svg class="icon"><use href="#i-check" /></svg></span>
+                    <strong id="resultTitle"></strong>
+                    @if (!Model.Implemented)
+                    {
+                        <span class="badge badge-demo">演示数据</span>
+                    }
+                </div>
+                <ul class="result-lines" id="resultLines"></ul>
+                <div class="result-html" id="resultHtml" hidden></div>
+            </div>
+        </section>
+    </div>
+
+    <aside class="workbench-side">
+        <section class="card">
+            <div class="card-head"><div><h3>使用说明</h3></div></div>
+            <ol class="steps">
+                @foreach (var step in tool.Steps)
+                {
+                    stepIndex++;
+                    <li><span>@stepIndex</span><p>@step</p></li>
+                }
+            </ol>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><div><h3>注意事项</h3></div></div>
+            <ul class="notes">
+                @foreach (var note in tool.Notes)
+                {
+                    <li><svg class="icon"><use href="#i-alert" /></svg><span>@note</span></li>
+                }
+            </ul>
+        </section>
+
+        <section class="card">
+            <div class="card-head"><div><h3>工具信息</h3></div></div>
+            <dl class="info-rows">
+                <div><dt>分类</dt><dd>@category.Name</dd></div>
+                <div><dt>版本</dt><dd>@tool.Version</dd></div>
+                <div><dt>适用微信</dt><dd>微信 3.x / 4.x</dd></div>
+                <div><dt>数据处理</dt><dd>仅本机</dd></div>
+                <div><dt>标签</dt><dd>@string.Join(" · ", tool.Tags)</dd></div>
+            </dl>
+        </section>
+    </aside>
+</div>
+
+<div class="modal" id="folderPicker" hidden>
+    <div class="modal-backdrop" data-fp-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+        <div class="modal-head">
+            <h3 id="fpTitle">选择文件夹</h3>
+            <button class="btn btn-text btn-sm" type="button" data-fp-close aria-label="关闭">
+                <svg class="icon"><use href="#i-x" /></svg>
+            </button>
+        </div>
+        <div class="fp-toolbar">
+            <button class="btn btn-ghost btn-sm" type="button" id="fpUp">
+                <svg class="icon"><use href="#i-chevron-left" /></svg>上一级
+            </button>
+            <input class="input mono fp-path" id="fpPath" type="text" spellcheck="false" placeholder="输入或选择文件夹路径" />
+            <button class="btn btn-ghost btn-sm" type="button" id="fpGo">前往</button>
+        </div>
+        <div class="fp-list" id="fpList" role="listbox" aria-label="文件夹列表"></div>
+        <div class="fp-foot">
+            <div class="fp-new">
+                <input class="input" id="fpNewName" type="text" placeholder="新建文件夹名称" spellcheck="false" />
+                <button class="btn btn-ghost btn-sm" type="button" id="fpMkdir">新建文件夹</button>
+            </div>
+            <div class="fp-actions">
+                <button class="btn btn-ghost" type="button" data-fp-close>取消</button>
+                <button class="btn btn-primary" type="button" id="fpSelect">选择此文件夹</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="tool-demo" type="application/json">@Html.Raw(Model.DemoJson)</script>

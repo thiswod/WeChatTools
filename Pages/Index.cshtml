@@ -1,10 +1,139 @@
-﻿@page
+@page
 @model IndexModel
+@using WeChatTools.Services
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "工作台";
+    ViewData["Active"] = "dashboard";
+
+    var status = Model.Status;
+    var categories = ToolCatalog.Categories;
+    var tools = ToolCatalog.Tools;
+    var featured = tools.Where(t => t.Featured).ToList();
+    var stateText = status.Running ? "运行中" : status.Installed ? "未运行" : "未安装";
+    var stateClass = status.Running ? "is-online" : status.Installed ? "is-offline" : "is-missing";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="hero">
+    <div class="hero-main">
+        <span class="eyebrow"><svg class="icon"><use href="#i-shield" /></svg>本地运行 · 数据不出本机</span>
+        <h2 class="hero-title">@Model.Greeting，欢迎使用微信工具箱</h2>
+        <p class="hero-sub">@tools.Count 个本地工具，覆盖多开、聊天记录、文件解密与清理维护。所有数据只在这台电脑上处理，无需联网，也无需登录。</p>
+        <div class="hero-actions">
+            <a class="btn btn-primary" asp-page="/Tools/Index">
+                <svg class="icon"><use href="#i-grid" /></svg>浏览全部工具
+            </a>
+            <button class="btn btn-ghost" type="button" data-wx-refresh>
+                <svg class="icon"><use href="#i-refresh" /></svg>检测微信环境
+            </button>
+        </div>
+        <p class="hero-date">@Model.Today</p>
+    </div>
+
+    <aside class="wx-card" aria-label="本机微信环境">
+        <div class="wx-card-head">
+            <div class="wx-card-title">
+                <span class="wx-logo"><svg class="icon"><use href="#i-message" /></svg></span>
+                <div>
+                    <strong>本机微信</strong>
+                    <span class="wx-card-sub" data-wx-field="edition">@(status.Edition ?? "未检测到")</span>
+                </div>
+            </div>
+            <span class="status-badge @stateClass" data-wx-field="state">@stateText</span>
+        </div>
+        <dl class="wx-rows">
+            <div><dt>版本</dt><dd data-wx-field="version">@(status.Version ?? "—")</dd></div>
+            <div><dt>安装路径</dt><dd class="mono" data-wx-field="path">@(status.InstallPath ?? "未检测到")</dd></div>
+            <div><dt>数据目录</dt><dd class="mono" data-wx-field="dataPath">@(status.DataPath ?? "未检测到")</dd></div>
+            <div><dt>进程数</dt><dd data-wx-field="processCount">@status.ProcessCount 个进程</dd></div>
+        </dl>
+    </aside>
+</section>
+
+<section class="stats" aria-label="概览">
+    <div class="stat-card" data-accent="green">
+        <span class="icon-tile"><svg class="icon"><use href="#i-grid" /></svg></span>
+        <div><strong>@tools.Count</strong><span>工具总数</span></div>
+    </div>
+    <div class="stat-card" data-accent="blue">
+        <span class="icon-tile"><svg class="icon"><use href="#i-layers" /></svg></span>
+        <div><strong>@categories.Count</strong><span>工具分类</span></div>
+    </div>
+    <div class="stat-card" data-accent="amber">
+        <span class="icon-tile"><svg class="icon"><use href="#i-star" /></svg></span>
+        <div><strong data-stat="favorites">0</strong><span>我的收藏</span></div>
+    </div>
+    <div class="stat-card" data-accent="violet">
+        <span class="icon-tile"><svg class="icon"><use href="#i-clock" /></svg></span>
+        <div><strong data-stat="recents">0</strong><span>最近使用</span></div>
+    </div>
+</section>
+
+<section class="section" id="recentSection" hidden>
+    <div class="section-head">
+        <div>
+            <h3 class="section-title"><svg class="icon"><use href="#i-clock" /></svg>最近使用</h3>
+            <p class="section-sub">继续上次没做完的事</p>
+        </div>
+        <a class="link-more" asp-page="/Recents">查看全部<svg class="icon"><use href="#i-arrow-right" /></svg></a>
+    </div>
+    <div class="recent-strip" id="recentStrip"></div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h3 class="section-title"><svg class="icon icon-flame"><use href="#i-flame" /></svg>热门工具</h3>
+            <p class="section-sub">大家最常用的本地工具</p>
+        </div>
+        <a class="link-more" asp-page="/Tools/Index">查看全部<svg class="icon"><use href="#i-arrow-right" /></svg></a>
+    </div>
+    <div class="tool-grid tool-grid-featured">
+        @foreach (var tool in featured)
+        {
+            <partial name="_ToolCard" model="tool" />
+        }
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-head">
+        <div>
+            <h3 class="section-title"><svg class="icon"><use href="#i-layers" /></svg>按分类浏览</h3>
+            <p class="section-sub">@categories.Count 个分类，@tools.Count 个工具</p>
+        </div>
+        <a class="link-more" asp-page="/Tools/Index">全部工具<svg class="icon"><use href="#i-arrow-right" /></svg></a>
+    </div>
+    <div class="cat-grid">
+        @foreach (var cat in categories)
+        {
+            var catTools = tools.Where(t => t.CategoryId == cat.Id).ToList();
+            <a class="cat-card" data-accent="@cat.Accent" asp-page="/Tools/Index" asp-route-category="@cat.Id">
+                <div class="cat-card-head">
+                    <span class="icon-tile icon-tile-lg"><svg class="icon"><use href="#@cat.Icon" /></svg></span>
+                    <span class="cat-count">@catTools.Count 个工具</span>
+                </div>
+                <h4>@cat.Name</h4>
+                <p>@cat.Description</p>
+                <ul class="cat-tools">
+                    @foreach (var t in catTools.Take(3))
+                    {
+                        <li>@t.Name</li>
+                    }
+                    @if (catTools.Count > 3)
+                    {
+                        <li class="more">+@(catTools.Count - 3) 个</li>
+                    }
+                </ul>
+                <span class="cat-go">进入分类<svg class="icon"><use href="#i-arrow-right" /></svg></span>
+            </a>
+        }
+    </div>
+</section>
+
+<section class="privacy-note" data-accent="green">
+    <span class="icon-tile"><svg class="icon"><use href="#i-lock" /></svg></span>
+    <div>
+        <strong>隐私与安全</strong>
+        <p>微信工具箱仅在本机运行，不会上传任何聊天记录、文件或密钥。请仅用于管理本人账号与数据，并遵守相关法律法规。</p>
+    </div>
+</section>
